@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Red Room by Gemini</title>
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <style>
+      body { margin: 0; font-family: 'Segoe UI', Tahoma, sans-serif; overflow: hidden; user-select: none; }
+      
+      /* Auth Screen Overlay */
+      #auth-screen {
+        position: absolute;
+        top: 0; left: 0; width: 100vw; height: 100vh;
+        background: #111;
+        z-index: 2000;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        color: white;
+      }
+      .auth-container {
+        background: #1e1e24;
+        padding: 40px 30px;
+        border-radius: 25px;
+        border: 4px solid #ff4444;
+        width: 340px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+        text-align: center;
+      }
+      .auth-container h2 { margin-top: 0; color: #ff4444; text-transform: uppercase; font-size: 26px; font-weight: 800; }
+      .auth-container input {
+        width: 90%;
+        padding: 12px;
+        margin: 10px 0;
+        border: 2px solid #333;
+        border-radius: 10px;
+        background: #121214;
+        color: white;
+      }
+      .auth-container button {
+        width: 98%;
+        padding: 12px;
+        margin: 8px 0;
+        border: none;
+        border-radius: 10px;
+        font-weight: bold;
+        cursor: pointer;
+        font-size: 16px;
+      }
+      .btn-primary { background: #ff4444; color: white; }
+      .btn-secondary { background: #333; color: #bbb; }
+      #auth-error { color: #ff4444; font-size: 14px; margin-top: 10px; }
+
+      /* Rec Room Style Left Sidebar HUD Overlay */
+      #hud-layer {
+        display: none;
+        position: absolute;
+        top: 20px; left: 20px;
+        z-index: 999;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      /* Microphone Mute Button Style */
+      .mic-toggle {
+        width: 50px; height: 50px;
+        border-radius: 50%;
+        border: 3px solid white;
+        background: #06d6a0;
+        color: white;
+        font-size: 22px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        pointer-events: auto;
+      }
+      .mic-muted { background: #ff4444 !important; }
+
+      /* Chat System Box Layout */
+      #chat-box {
+        display: none;
+        position: absolute;
+        bottom: 30px; left: 20px;
+        width: 320px;
+        max-height: 220px;
+        background: rgba(20, 20, 25, 0.8);
+        border: 2px solid rgba(255, 255, 255, 0.1);
+        border-radius: 15px;
+        z-index: 999;
+        padding: 10px;
+        box-sizing: border-box;
+      }
+      #chat-messages {
+        height: 140px;
+        overflow-y: auto;
+        color: white;
+        font-size: 14px;
+        margin-bottom: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      #chat-input {
+        width: 93%;
+        background: #111;
+        border: 1px solid #444;
+        color: white;
+        padding: 8px;
+        border-radius: 8px;
+        outline: none;
+      }
+
+      /* Stylized Rec Room Curved Watch Dashboard */
+      #watch-menu {
+        display: none;
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        width: 420px;
+        height: 360px;
+        background: #1e1e24;
+        border-radius: 35px;
+        border: 8px solid #ff4444;
+        color: white;
+        z-index: 1000;
+        box-shadow: 0 15px 50px rgba(0,0,0,0.9);
+        box-sizing: border-box;
+        overflow: hidden;
+      }
+      .watch-header {
+        background: #ff4444;
+        padding: 15px;
+        text-align: center;
+        font-size: 20px;
+        font-weight: bold;
+        letter-spacing: 1px;
+      }
+      .watch-body { padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+      .watch-row { display: flex; justify-content: space-between; align-items: center; }
+      .color-picker { display: flex; gap: 10px; }
+      .color-btn { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #fff; cursor: pointer; transition: 0.1s; }
+      .color-btn:hover { transform: scale(1.1); }
+      .watch-btn {
+        background: #ff4444; color: white; border: none; padding: 10px 20px;
+        border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 14px;
+      }
+      .watch-btn-secondary { background: #444; }
+    </style>
+  </head>
+  <body>
+
+    <div id="auth-screen">
+      <div class="auth-container">
+        <h2>Red Room</h2>
+        <input type="text" id="auth-username" placeholder="Choose Username">
+        <input type="email" id="auth-email" placeholder="Email Address">
+        <input type="password" id="auth-password" placeholder="Password">
+        <button class="btn-primary" id="btn-login">LOG IN</button>
+        <button class="btn-secondary" id="btn-signup">CREATE AVATAR</button>
+        <div id="auth-error"></div>
+      </div>
+    </div>
+
+    <div id="hud-layer">
+      <div class="mic-toggle" id="mic-btn">🎙️</div>
+    </div>
+
+    <div id="chat-box">
+      <div id="chat-messages"></div>
+      <input type="text" id="chat-input" placeholder="Press Enter to send message...">
+    </div>
+
+    <div id="watch-menu">
+      <div class="watch-header">⌚ WATCH DASHBOARD</div>
+      <div class="watch-body">
+        <div class="watch-row">
+          <span>Logged in as:</span>
+          <strong id="user-display" style="color:#ff4444;">...</strong>
+        </div>
+        
+        <div class="watch-row">
+          <span>Change Outfit Color:</span>
+          <div class="color-picker">
+            <div class="color-btn" style="background: #ffb703;" onclick="changeAvatarColor('#ffb703')"></div>
+            <div class="color-btn" style="background: #118ab2;" onclick="changeAvatarColor('#118ab2')"></div>
+            <div class="color-btn" style="background: #06d6a0;" onclick="changeAvatarColor('#06d6a0')"></div>
+            <div class="color-btn" style="background: #ff4444;" onclick="changeAvatarColor('#ff4444')"></div>
+          </div>
+        </div>
+
+        <div class="watch-row">
+          <span>Low Gravity Float Mode:</span>
+          <button class="watch-btn watch-btn-secondary" id="gravity-toggle">OFF</button>
+        </div>
+        
+        <div class="watch-row" style="margin-top: 20px;">
+          <button class="watch-btn watch-btn-secondary" id="btn-logout">Sign Out</button>
+          <button class="watch-btn" id="close-watch-btn">Close Watch</button>
+        </div>
+      </div>
+    </div>
+
+    <a-scene rec-room-pointer-lock>
+      <a-assets>
+        <a-mixin id="interactive-obj" raycaster-listen class="interactive" material="color: #ffcc00; roughness: 0.3;"></a-mixin>
+      </a-assets>
+
+      <a-sky color="#87CEEB"></a-sky>
+      <a-plane id="floor" position="0 0 0" rotation="-90 0 0" width="60" height="60" color="#ef476f"></a-plane>
+      <a-box id="platform" position="0 1 -7" width="6" height="2" depth="6" color="#118ab2"></a-box>
+
+      <a-box mixin="interactive-obj" position="-2 0.5 -4" width="0.7" height="0.7" depth="0.7"></a-box>
+      <a-sphere mixin="interactive-obj" position="2 0.5 -4" radius="0.5"></a-sphere>
+
+      <a-entity id="selfie-mirror-complex" position="0 2 -12">
+        <a-box position="0 0 -0.05" width="5.4" height="4.4" depth="0.1" color="#ff4444"></a-box>
+        <a-plane id="mirror-surface" width="5" height="4" material="color: #ffffff; roughness: 0.0; metalness: 1.0; side: double;"></a-plane>
+      </a-entity>
+
+      <a-entity id="camera-rig" position="0 0 0" custom-physics>
+        <a-camera id="local-player" look-controls="pointerLockEnabled: true" wasd-controls="acceleration: 30">
+          <a-cursor id="cursor" raycaster="objects: .interactive; far: 5" material="color: #ffffff; shader: flat" position="0 0 -1" geometry="primitive: ring; radiusInner: 0.015; radiusOuter: 0.025"></a-cursor>
+          <a-entity id="hand-anchor" position="0.4 -0.3 -0.7"></a-entity>
+        </a-camera>
+        
+        <a-entity id="local-avatar-body">
+          <a-sphere id="local-head" radius="0.25" color="#ffccd5" position="0 1.5 0"></a-sphere>
+          <a-cone id="local-torso" radius-bottom="0.22" radius-top="0.08" height="0.6" position="0 0.9 0" color="#ffb703"></a-cone>
+          <a-sphere id="local-lh" radius="0.07" color="#fff" position="-0.38 1.0 -0.1"></a-sphere>
+          <a-sphere id="local-rh" radius="0.07" color="#fff" position="0.38 1.0 -0.1"></a-sphere>
+        </a-entity>
+      </a-entity>
+
+      <a-entity id="other-players"></a-entity>
+    </a-scene>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+      import { getDatabase, ref, set, push, onChildAdded, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+      import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyClRzYRn4d4iXLLKQGRVntev3LQwTfuDLQ",
+        authDomain: "redroom-9f4a0.firebaseapp.com",
+        projectId: "redroom-9f4a0",
+        databaseURL: "https://redroom-9f4a0-default-rtdb.firebaseio.com",
+        storageBucket: "redroom-9f4a0.firebasestorage.app",
+        messagingSenderId: "646291907356",
+        appId: "1:646291907356:web:29f88d37dbed10775790d9",
+        measurementId: "G-5QF7S4HR60"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const database = getDatabase(app);
+      const auth = getAuth(app);
+      
+      let uid = null;
+      let myPlayerRef = null;
+      let globalUsername = "";
+      let userAuthenticated = false;
+      let localAvatarColor = "#ffb703"; 
+      let lowGravityActive = false;
+      let micMuted = false;
+
+      const cameraRig = document.getElementById('camera-rig');
+      const localPlayer = document.getElementById('local-player');
+      const otherPlayersContainer = document.getElementById('other-players');
+      const handAnchor = document.getElementById('hand-anchor');
+      
+      let hoveredEntity = null;
+      let grabbedEntity = null;
+      let watchOpen = false;
+
+      // Update color settings dynamically
+      window.changeAvatarColor = function(color) {
+        localAvatarColor = color;
+        document.getElementById('local-torso').setAttribute('color', color);
+      };
+
+      // --- AUTH CONNECTIONS ---
+      const authScreen = document.getElementById('auth-screen');
+      const hudLayer = document.getElementById('hud-layer');
+      const chatBox = document.getElementById('chat-box');
+      const userInput = document.getElementById('auth-username');
+      const emailInput = document.getElementById('auth-email');
+      const passwordInput = document.getElementById('auth-password');
+      const errorDiv = document.getElementById('auth-error');
+
+      document.getElementById('btn-signup').addEventListener('click', () => {
+        if(!userInput.value) { errorDiv.innerText = "Please enter a username."; return; }
+        createUserWithEmailAndPassword(auth, emailInput.value, passwordInput.value)
+          .then((userCredential) => {
+            // Save initial username profile configuration metadata into the database
+            set(ref(database, `usernames/${userCredential.user.uid}`), userInput.value);
+          })
+          .catch(err => errorDiv.innerText = err.message);
+      });
+
+      document.getElementById('btn-login').addEventListener('click', () => {
+        signInWithEmailAndPassword(auth, emailInput.value, passwordInput.value).catch(err => errorDiv.innerText = err.message);
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        if(myPlayerRef) remove(myPlayerRef);
+        signOut(auth).then(() => location.reload());
+      });
+
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          uid = user.uid;
+          
+          // Pull explicit customized Display Names from real-time snapshot paths
+          onValue(ref(database, `usernames/${uid}`), (snapshot) => {
+            globalUsername = snapshot.val() || user.email.split('@')[0];
+            document.getElementById('user-display').innerText = globalUsername;
+          }, { onlyOnce: true });
+
+          userAuthenticated = true;
+          myPlayerRef = ref(database, `players/${uid}`);
+          onDisconnect(myPlayerRef).remove();
+          
+          authScreen.style.display = 'none';
+          hudLayer.style.display = 'flex';
+          chatBox.style.display = 'block';
+          
+          startNetworkLoop();
+          document.querySelector('a-scene').canvas.requestPointerLock();
+        }
+      });
+
+      // --- TEXT CHAT SYSTEM HUB ---
+      const chatInput = document.getElementById('chat-input');
+      const chatMessages = document.getElementById('chat-messages');
+
+      chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && chatInput.value.trim() !== "") {
+          push(ref(database, 'chats'), {
+            sender: globalUsername,
+            text: chatInput.value.trim()
+          });
+          chatInput.value = "";
+        }
+      });
+
+      onChildAdded(ref(database, 'chats'), (snapshot) => {
+        const data = snapshot.val();
+        const msgEl = document.createElement('div');
+        msgEl.innerHTML = `<strong style="color:#ff4444">${data.sender}:</strong> ${data.text}`;
+        chatMessages.appendChild(msgEl);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      });
+
+      // --- WATCH MENU ENGINE ---
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab' && userAuthenticated) {
+          e.preventDefault();
+          toggleWatchView();
+        }
+      });
+
+      document.getElementById('close-watch-btn').addEventListener('click', () => toggleWatchView());
+      
+      document.getElementById('gravity-toggle').addEventListener('click', function() {
+        lowGravityActive = !lowGravityActive;
+        this.innerText = lowGravityActive ? "ON" : "OFF";
+        this.style.background = lowGravityActive ? "#06d6a0" : "#444";
+      });
+
+      function toggleWatchView() {
+        watchOpen = !watchOpen;
+        const watchEl = document.getElementById('watch-menu');
+        if (watchOpen) {
+          watchEl.style.display = 'block';
+          document.exitPointerLock();
+        } else {
+          watchEl.style.display = 'none';
+          document.querySelector('a-scene').canvas.requestPointerLock();
+        }
+      }
+
+      // --- POINTER LOCK & ACTUAL POSITIONING ENGINE ---
+      AFRAME.registerComponent('rec-room-pointer-lock', {
+        init: function () {
+          const canvas = this.el.sceneEl.canvas;
+          canvas.addEventListener('click', () => {
+            if (userAuthenticated && !watchOpen && document.pointerLockElement !== canvas) {
+              canvas.requestPointerLock();
+            }
+          });
+        }
+      });
+
+      AFRAME.registerComponent('custom-physics', {
+        init: function () {
+          this.velocity = 0;
+          this.isGrounded = true;
+          window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && this.isGrounded && !watchOpen && userAuthenticated) {
+              this.velocity = lowGravityActive ? 3.8 : 5.5;
+              this.isGrounded = false;
+            }
+          });
+        },
+        tick: function (time, timeDelta) {
+          if (!userAuthenticated) return;
+          let dt = timeDelta / 1000;
+          if (isNaN(dt) || dt > 0.1) return;
+
+          let pos = this.el.getAttribute('position');
+          let currentFloorHeight = 0;
+          let activeGravity = lowGravityActive ? -3.5 : -9.8;
+
+          if (pos.x >= -3 && pos.x <= 3 && pos.z >= -10 && pos.z <= -4) currentFloorHeight = 2; 
+
+          if (!this.isGrounded) {
+            this.velocity += activeGravity * dt;
+            pos.y += this.velocity * dt;
+            if (pos.y <= currentFloorHeight) {
+              pos.y = currentFloorHeight;
+              this.velocity = 0;
+              this.isGrounded = true;
+            }
+          } else {
+            if (pos.y > currentFloorHeight) this.isGrounded = false;
+            else pos.y = currentFloorHeight;
+          }
+          this.el.setAttribute('position', pos);
+
+          // Update local clone visuals matching current camera context for reflection accuracy
+          const rot = localPlayer.getAttribute('rotation');
+          document.getElementById('local-avatar-body').setAttribute('rotation', `0 ${rot.y} 0`);
+          document.getElementById('local-head').setAttribute('rotation', `${rot.x} 0 0`);
+        }
+      });
+
+      // --- INTERACTION HANDLING ---
+      AFRAME.registerComponent('raycaster-listen', {
+        init: function () {
+          this.el.addEventListener('raycaster-intersected', () => {
+            hoveredEntity = this.el;
+            this.el.setAttribute('material', 'emissive', '#00FF00');
+            this.el.setAttribute('material', 'emissiveIntensity', '0.6');
+          });
+          this.el.addEventListener('raycaster-intersected-cleared', () => {
+            if (hoveredEntity === this.el) hoveredEntity = null;
+            this.el.setAttribute('material', 'emissiveIntensity', '0');
+          });
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key.toLowerCase() === 'e' && userAuthenticated) {
+          if (grabbedEntity) {
+            const scene = document.querySelector('a-scene');
+            const worldPos = new THREE.Vector3();
+            grabbedEntity.object3D.getWorldPosition(worldPos);
+            scene.appendChild(grabbedEntity);
+            grabbedEntity.setAttribute('position', `${worldPos.x} ${worldPos.y} ${worldPos.z}`);
+            grabbedEntity = null;
+          } else if (hoveredEntity) {
+            grabbedEntity = hoveredEntity;
+            handAnchor.appendChild(grabbedEntity);
+            grabbedEntity.setAttribute('position', '0 0 0');
+          }
+        }
+      });
+
+      // --- ENGINE MULTIPLAYER CHANNEL WITH REALTIME INTERPOLATION ---
+      const playerMap = {};
+
+      function startNetworkLoop() {
+        // Send exact tracking data (Rig Position + Camera Look Pitch/Yaw) to cloud storage
+        setInterval(() => {
+          if (!myPlayerRef || !userAuthenticated) return;
+          const rigPos = cameraRig.getAttribute('position');
+          const camRot = localPlayer.getAttribute('rotation');
+          set(myPlayerRef, {
+            position: { x: rigPos.x, y: rigPos.y, z: rigPos.z },
+            rotation: { x: camRot.x, y: camRot.y },
+            color: localAvatarColor,
+            name: globalUsername
+          });
+        }, 40);
+
+        onValue(ref(database, 'players'), (snapshot) => {
+          const players = snapshot.val() || {};
+          
+          Object.keys(playerMap).forEach(id => {
+            if (!players[id]) {
+              playerMap[id].remove();
+              delete playerMap[id];
+            }
+          });
+
+          Object.keys(players).forEach(id => {
+            if (id === uid) return;
+            const pData = players[id];
+
+            if (!playerMap[id]) {
+              const rig = document.createElement('a-entity');
+              
+              // 1. Text Username Plate (Look-at billboard styling)
+              const nameTag = document.createElement('a-text');
+              nameTag.setAttribute('value', pData.name || "Rec Player");
+              nameTag.setAttribute('align', 'center');
+              nameTag.setAttribute('position', '0 2.1 0');
+              nameTag.setAttribute('scale', '0.8 0.8 0.8');
+              nameTag.setAttribute('color', '#ffffff');
+              nameTag.setAttribute('side', 'double');
+              rig.appendChild(nameTag);
+
+              // 2. Floating Head
+              const headContainer = document.createElement('a-entity');
+              headContainer.setAttribute('class', 'avatar-head-node');
+              const head = document.createElement('a-sphere');
+              head.setAttribute('radius', '0.25');
+              head.setAttribute('color', '#ffccd5');
+              head.setAttribute('position', '0 1.5 0');
+              headContainer.appendChild(head);
+              rig.appendChild(headContainer);
+              
+              // 3. Torso Body
+              const body = document.createElement('a-cone');
+              body.setAttribute('radius-bottom', '0.22');
+              body.setAttribute('radius-top', '0.08');
+              body.setAttribute('height', '0.6');
+              body.setAttribute('position', '0 0.9 0');
+              body.setAttribute('class', 'avatar-torso');
+              rig.appendChild(body);
+              
+              // 4. Floating Gloves
+              const leftHand = document.createElement('a-sphere');
+              leftHand.setAttribute('radius', '0.07');
+              leftHand.setAttribute('color', '#fff');
+              leftHand.setAttribute('position', '-0.38 1.0 -0.1');
+              rig.appendChild(leftHand);
+
+              const rightHand = document.createElement('a-sphere');
+              rightHand.setAttribute('radius', '0.07');
+              rightHand.setAttribute('color', '#fff');
+              rightHand.setAttribute('position', '0.38 1.0 -0.1');
+              rig.appendChild(rightHand);
+
+              otherPlayersContainer.appendChild(rig);
+              playerMap[id] = rig;
+            }
+
+            // Actual position and complete rotation tracking alignment
+            if (pData.position) playerMap[id].setAttribute('position', pData.position);
+            if (pData.rotation) {
+              // Base rig rotates horizontally (Yaw)
+              playerMap[id].setAttribute('rotation', `0 ${pData.rotation.y} 0`);
+              // Head tilts vertically independently (Pitch)
+              const remoteHead = playerMap[id].querySelector('.avatar-head-node');
+              if (remoteHead) remoteHead.setAttribute('rotation', `${pData.rotation.x} 0 0`);
+            }
+            if (pData.color) {
+              const torso = playerMap[id].querySelector('.avatar-torso');
+              if (torso) torso.setAttribute('color', pData.color);
+            }
+          });
+        });
+      }
+    </script>
+  </body>
+</html>
